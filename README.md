@@ -103,10 +103,6 @@
 - Домен игры: `logic-arrows.io`.
 - Для работы `.json`-файлов и вставки нужны браузерные `CompressionStream`/`DecompressionStream`.
 
-## Автор
-
-Андрей Яцемирский — [webandy@mail.ru](mailto:webandy@mail.ru)
-
 ## Лицензия
 
 Проект распространяется по лицензии MIT. Подробнее см. [LICENSE](LICENSE).
