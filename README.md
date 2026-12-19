@@ -25,7 +25,7 @@
 1. Склонируйте репозиторий или скачайте архив:
 
    ```bash
-   git clone git@github.com:saymonnet1/Logic-Arrows-Saver-mod.git
+   git clone git@github.com:saymonnet1/Logic-Arrows-Saver.git
    ```
 
 2. Откройте в браузере страницу управления расширениями: `chrome://extensions` (в Edge — `edge://extensions`).
