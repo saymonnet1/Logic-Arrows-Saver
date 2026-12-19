@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Logic Arrows Saver",
+  "version": "1.12",
+  "description": "Save/load maps (online and Steam formats). Snapshots. Quick map navigation, merge and duplicate.",
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "*://logic-arrows.io/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["*://logic-arrows.io/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["inject.js", "navigation.js"],
+      "matches": ["*://logic-arrows.io/*"]
+    }
+  ],
+  "icons": {
+    "128": "images/icon123.png"
+  }
+}
