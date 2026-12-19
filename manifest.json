@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Logic Arrows Saver",
-  "version": "1.12",
-  "description": "Save/load maps (online and Steam formats). Snapshots. Quick map navigation, merge and duplicate.",
+  "version": "1.13",
+  "description": "Save/load maps (web and Steam formats). Snapshots. Quick navigation, merge, duplicate. Large maps split into 4 quadrants.",
   "permissions": [
     "activeTab"
   ],
@@ -18,7 +18,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["inject.js", "navigation.js"],
+      "resources": ["inject.js", "navigation.js", "quadrants.js"],
       "matches": ["*://logic-arrows.io/*"]
     }
   ],

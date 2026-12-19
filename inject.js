@@ -2,6 +2,7 @@
 // File operations (.arrows / .json) — in Files panel
 // Snapshots — in Snapshots panel
 // Quick navigation — in 🧭 panel (implemented in navigation.js)
+// Large maps (4 quadrants) — implemented in quadrants.js
 // Ctrl+V: supports v0 (.arrows), Steam v4 and Steam v5 (.json with zlib)
 
 (function() {
@@ -14,12 +15,21 @@
             if (curScript && curScript.src && !window.__navModuleLoaded) {
                 window.__navModuleLoaded = true;
                 const base = curScript.src.replace(/[^/]+$/, '');
-                const s = document.createElement('script');
-                s.src = base + 'navigation.js';
-                s.onload = function() { this.remove(); };
-                s.onerror = function() { console.warn(t('[inject.js] failed to load navigation.js',
-                                                       '[inject.js] failed to load navigation.js')); };
-                (document.head || document.documentElement).appendChild(s);
+                const loadModule = (name) => new Promise(resolve => {
+                    const s = document.createElement('script');
+                    s.src = base + name;
+                    s.onload = function() { this.remove(); resolve(); };
+                    s.onerror = function() {
+                        this.remove();
+                        console.warn(t('[inject.js] failed to load ' + name,
+                                       '[inject.js] failed to load ' + name));
+                        resolve();
+                    };
+                    (document.head || document.documentElement).appendChild(s);
+                });
+                // Сначала квадранты (они перехватывают открытие/сохранение),
+                // затем панель быстрого перехода.
+                loadModule('quadrants.js').then(() => loadModule('navigation.js'));
             }
         } catch (e) {
             console.warn(t('[inject.js] module load error:',
@@ -912,6 +922,63 @@
             t('Загрузить .json', 'Load .json') + '</span>';
         loadJsonBtn.onclick = e => { e.stopPropagation(); loadMapFromJson(); };
         body.appendChild(loadJsonBtn);
+
+        const quadTitle = document.createElement('div');
+        quadTitle.className = 'ui-files-group-title';
+        quadTitle.style.marginTop = '14px';
+        quadTitle.textContent = t('Квадранты больших карт', 'Large map quadrants');
+        body.appendChild(quadTitle);
+
+        const splitBtn = document.createElement('button');
+        splitBtn.className = 'ui-files-btn';
+        splitBtn.innerHTML =
+            '<span class="ui-files-btn-icon">✂</span>' +
+            '<span class="ui-files-btn-label">' +
+            t('Разбить на 4 квадранта', 'Split into 4 quadrants') + '</span>';
+        splitBtn.onclick = e => {
+            e.stopPropagation();
+            const api = window.__laQuadrants;
+            if (api && typeof api.splitCurrentMap === 'function') api.splitCurrentMap();
+            else alert(t('Модуль квадрантов не загружен.', 'Quadrants module is not loaded.'));
+        };
+        body.appendChild(splitBtn);
+
+        const autoPlaceBtn = document.createElement('button');
+        autoPlaceBtn.className = 'ui-files-btn';
+        autoPlaceBtn.innerHTML =
+            '<span class="ui-files-btn-icon">🎯</span>' +
+            '<span class="ui-files-btn-label">' +
+            t('Авторазмещение по квадрантам', 'Auto-place across quadrants') + '</span>';
+        autoPlaceBtn.onclick = e => {
+            e.stopPropagation();
+            const api = window.__laQuadrants;
+            if (api && typeof api.autoPlaceCurrentMap === 'function') api.autoPlaceCurrentMap();
+            else alert(t('Модуль квадрантов не загружен.', 'Quadrants module is not loaded.'));
+        };
+        body.appendChild(autoPlaceBtn);
+
+        const axesBtn = document.createElement('button');
+        axesBtn.className = 'ui-files-btn';
+        axesBtn.innerHTML =
+            '<span class="ui-files-btn-icon">📐</span>' +
+            '<span class="ui-files-btn-label">' +
+            t('Показать/скрыть оси квадрантов', 'Show/hide quadrant axes') + '</span>';
+        axesBtn.onclick = e => {
+            e.stopPropagation();
+            const api = window.__laQuadrants;
+            if (api && typeof api.toggleAxes === 'function') api.toggleAxes();
+        };
+        body.appendChild(axesBtn);
+
+        const quadHint = document.createElement('div');
+        quadHint.className = 'ui-files-hint';
+        quadHint.textContent = t(
+            'Большие карты хранятся четырьмя картами с именами _Q1_… _Q4_. ' +
+            'Набор квадрантов всегда приватный. В онлайн-режиме проверяется лимит количества карт.',
+            'Large maps are stored as four maps named _Q1_… _Q4_. ' +
+            'A quadrant set is always private. In online mode the map-count limit is checked.'
+        );
+        body.appendChild(quadHint);
 
         const hint = document.createElement('div');
         hint.className = 'ui-files-hint';

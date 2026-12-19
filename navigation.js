@@ -858,7 +858,9 @@
             // ---- ID ----
             const idEl = document.createElement('div');
             idEl.className = 'ui-nav-id';
-            idEl.textContent = m.id;
+            idEl.textContent = m.__laQuadSet
+                ? t('4 части · ', '4 parts · ') + m.id
+                : m.id;
             idEl.title = m.id;
             infoEl.appendChild(idEl);
 
@@ -963,6 +965,14 @@
                 }
                 const lang = getLanguage();
                 result.maps.sort((a, b) => (a.name || '').localeCompare(b.name || '', lang));
+                if (window.__laQuadrants && typeof window.__laQuadrants.groupMaps === 'function') {
+                    try {
+                        result.maps = window.__laQuadrants.groupMaps(result.maps, mode);
+                        result.maps.sort((a, b) => (a.name || '').localeCompare(b.name || '', lang));
+                    } catch (e) {
+                        console.warn('[navigation] groupMaps failed:', e);
+                    }
+                }
                 if (result.maps.length > 0) break;
                 attempts++;
                 await new Promise(r => setTimeout(r, 400 * attempts));
@@ -1143,6 +1153,12 @@
         if (navDuplicating) return;
         navDuplicating = true;
         try {
+            const quadEntry = navCache.find(x => x.id === mapId);
+            if (quadEntry && quadEntry.__laQuadSet && window.__laQuadrants &&
+                typeof window.__laQuadrants.duplicateQuadSet === 'function') {
+                const handled = await window.__laQuadrants.duplicateQuadSet(quadEntry);
+                if (handled) return;
+            }
             const ArrowsDB = window.game?.ArrowsDB;
             const Routes = window.game?.Routes;
             if (!ArrowsDB) {
@@ -1219,6 +1235,12 @@
             const copyName = nextCopyName(baseName, existingNames);
 
             console.log('[navigation] copyName =', copyName, '| mode =', mode);
+
+            if (mode === 'online' && window.__laQuadrants &&
+                typeof window.__laQuadrants.ensureMapSlots === 'function') {
+                const ok = await window.__laQuadrants.ensureMapSlots(1, mode);
+                if (!ok) return;
+            }
 
             // ----- 2. Создаём копию -----
             if (mode === 'guest') {
