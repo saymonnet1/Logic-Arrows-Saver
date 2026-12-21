@@ -765,6 +765,90 @@
         }
     }
 
+    // Загружаем файл не в текущую GameMap (это ломает GraphDLC: его GameMap.clear()
+    // снимает подписки графа на циклы), а переоткрываем карту новым GamePage,
+    // как это делает сама игра при обычном открытии карты.
+    function reopenMapWithData(dataBase64, name) {
+        const nav = window.game?.navigation;
+        const gp = nav?.gamePage;
+        if (!nav || !gp || !gp.mapInfo || typeof dataBase64 !== 'string' || !dataBase64) {
+            return false;
+        }
+        const mapInfo = gp.mapInfo;
+        if (typeof name === 'string' && name) mapInfo.name = name;
+
+        // Текущую карту не сохраняем: файл заменяет её, как и раньше.
+        try {
+            gp.saveMap = async function() { return 200; };
+        } catch (e) {}
+
+        const finish = () => {
+            if (nav.gamePage === gp) nav.gamePage = null;
+            mapInfo.data = dataBase64;
+            try {
+                nav.goToGame('return', mapInfo);
+            } catch (e) {
+                console.warn('[inject.js] reopen map failed:', e);
+            }
+            closeFilesPanel();
+            closeMenu();
+        };
+
+        Promise.resolve().then(() => gp.dispose()).then(finish).catch(err => {
+            console.warn('[inject.js] dispose before reopen failed:', err);
+            finish();
+        });
+        return true;
+    }
+
+    // Совместимость с GraphDLC и другими модами, которые расширяют GameMap.
+    (function installGameCompat() {
+        window.__laGameCompat = {
+            // Пересоздаёт GraphDLC-граф после GameMap.clear(). Иначе clear()
+            // снимает подписки CycleManager и движок работает без оптимизации.
+            clearMapForRebuild(gameMap) {
+                if (!gameMap) return;
+                gameMap.clear();
+                const graph = gameMap.graph;
+                if (!graph) return;
+
+                // GraphDLC оставляет пустые чанки в Map; их astIndex после
+                // пересоздания графа должен снова стать пустым.
+                try {
+                    gameMap.chunks.forEach(chunk => {
+                        if (chunk && 'astIndex' in chunk) chunk.astIndex = null;
+                    });
+                } catch (e) {}
+
+                const GraphCtor = graph.constructor;
+                if (typeof GraphCtor === 'function') {
+                    try {
+                        gameMap.graph = new GraphCtor(gameMap);
+                    } catch (e) {
+                        console.warn('[inject.js] GraphDLC graph reinit failed:', e);
+                    }
+                }
+            },
+            beginGraphLoading(gameMap) {
+                const updater = gameMap?.graph?.updater;
+                if (updater && typeof updater.beginLoading === 'function') {
+                    try { updater.beginLoading(); } catch (e) {}
+                }
+            },
+            endGraphLoading(gameMap) {
+                const updater = gameMap?.graph?.updater;
+                if (updater && typeof updater.endLoading === 'function') {
+                    try { updater.endLoading(); } catch (e) {}
+                }
+            },
+            notifyArrowState(gameMap, arrow, chunk, x, y) {
+                if (gameMap && typeof gameMap.updateArrowState === 'function') {
+                    try { gameMap.updateArrowState(arrow, chunk, x, y); } catch (e) {}
+                }
+            },
+        };
+    })();
+
     function saveMapToArrows() {
         const game = window.game?.navigation?.gamePage?.game;
         if (!game) { alert(t('Игра не загружена.', 'Game not loaded.')); return; }
@@ -797,7 +881,15 @@
             reader.onload = ev => {
                 try {
                     const bytes = base64ToU8(ev.target.result);
-                    game.gameMap.clear(); game.selectedMap.clear();
+                    const dataB64 = window.game.Utils.arrayBufferToBase64(bytes);
+                    if (reopenMapWithData(dataB64, null)) return;
+
+                    if (window.__laGameCompat?.clearMapForRebuild) {
+                        window.__laGameCompat.clearMapForRebuild(game.gameMap);
+                    } else {
+                        game.gameMap.clear();
+                    }
+                    game.selectedMap.clear();
                     window.game.load(game.gameMap, bytes);
                     afterFileLoad(game);
                     closeFilesPanel();
@@ -866,7 +958,15 @@
                     const body = await zlibDecompress(compressed);
                     const v0 = convertSteamToV0(body, version);
 
-                    game.gameMap.clear(); game.selectedMap.clear();
+                    const dataB64 = window.game.Utils.arrayBufferToBase64(v0);
+                    if (reopenMapWithData(dataB64, json.name || null)) return;
+
+                    if (window.__laGameCompat?.clearMapForRebuild) {
+                        window.__laGameCompat.clearMapForRebuild(game.gameMap);
+                    } else {
+                        game.gameMap.clear();
+                    }
+                    game.selectedMap.clear();
                     window.game.load(game.gameMap, v0);
                     afterFileLoad(game);
 

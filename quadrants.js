@@ -428,9 +428,17 @@
     function applyShift(game, dx, dy) {
         if (!game || (dx === 0 && dy === 0)) return;
         const cells = collectCells(game, true);
-        game.gameMap.clear();
+        const compat = window.__laGameCompat;
+        if (compat && typeof compat.clearMapForRebuild === 'function') {
+            compat.clearMapForRebuild(game.gameMap);
+        } else {
+            game.gameMap.clear();
+        }
         if (game.selectedMap && typeof game.selectedMap.clear === 'function') {
             try { game.selectedMap.clear(); } catch (e) {}
+        }
+        if (compat && typeof compat.beginGraphLoading === 'function') {
+            compat.beginGraphLoading(game.gameMap);
         }
         for (const c of cells) {
             const x = c.x + dx, y = c.y + dy;
@@ -442,8 +450,14 @@
             arrow.signal = 0;
             arrow.signalsCount = 0;
             arrow.canBeEdited = true;
+            if (compat && typeof compat.notifyArrowState === 'function') {
+                compat.notifyArrowState(game.gameMap, arrow, chunk, x, y);
+            }
             chunk.setUpdated();
             chunk.markRenderDirty();
+        }
+        if (compat && typeof compat.endGraphLoading === 'function') {
+            compat.endGraphLoading(game.gameMap);
         }
         // Сдвиг меняет слишком много клеток — проще пересоздать историю.
         const gp = getGamePage();

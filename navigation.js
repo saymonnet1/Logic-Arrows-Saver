@@ -1115,6 +1115,10 @@
         // bundle.js баг с shadowing переменной `s` в setArrowRotation и
         // setArrowFlipped — в a.rotation может попасть объект вместо числа.
         // Пишем поля так же, как это делает сама игра в load(): напрямую.
+        const compat = window.__laGameCompat;
+        if (compat && typeof compat.beginGraphLoading === 'function') {
+            compat.beginGraphLoading(game.gameMap);
+        }
         for (const c of sourceCells) {
             const chunk = game.gameMap.getOrCreateChunkByArrowCoordinates(c.x, c.y);
             const lx = c.x - chunk.x * 16;
@@ -1127,9 +1131,15 @@
             arrow.signal = 0;
             arrow.signalsCount = 0;
             arrow.canBeEdited = true;
+            if (compat && typeof compat.notifyArrowState === 'function') {
+                compat.notifyArrowState(game.gameMap, arrow, chunk, c.x, c.y);
+            }
 
             chunk.setUpdated();
             chunk.markRenderDirty();
+        }
+        if (compat && typeof compat.endGraphLoading === 'function') {
+            compat.endGraphLoading(game.gameMap);
         }
 
         // Чистим пустые чанки на всякий случай: если исходник дал 0 клеток

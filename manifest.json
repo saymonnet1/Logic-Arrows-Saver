@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Logic Arrows Saver",
-  "version": "1.14",
+  "version": "1.15",
   "description": "Save/load maps (web and Steam formats). Snapshots. Quick navigation, merge, duplicate. Large maps split into 4 quadrants.",
   "permissions": [
     "activeTab"
