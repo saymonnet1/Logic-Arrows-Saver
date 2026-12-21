@@ -720,6 +720,51 @@
             String(now.getSeconds()).padStart(2, '0');
     }
 
+    // После загрузки файла приводим состояние игры в соответствие с картой:
+    // иначе mapInfo.data остаётся от старой карты, и автосохранение каждые
+    // 30 секунд пытается заново сохранить большую карту.
+    function afterFileLoad(game) {
+        try {
+            const gp = window.game?.navigation?.gamePage;
+            if (gp && gp.mapInfo) {
+                gp.mapInfo.data = window.game.Utils.arrayBufferToBase64(
+                    window.game.save(game.gameMap)
+                );
+            }
+
+            const sm = game.selectedMap;
+            if (sm) {
+                if (typeof sm.clear === 'function') sm.clear();
+                if (typeof sm.clearCurrentSelection === 'function') sm.clearCurrentSelection();
+                if (sm.arrowsToPut && typeof sm.arrowsToPut.clear === 'function') sm.arrowsToPut.clear();
+                if (sm.arrowsToPutOriginal && typeof sm.arrowsToPutOriginal.clear === 'function') sm.arrowsToPutOriginal.clear();
+                if (sm.tempMap && typeof sm.tempMap.clear === 'function') sm.tempMap.clear();
+                sm.currentSelectionFirstPoint = undefined;
+                sm.currentSelectionSecondPoint = undefined;
+                sm.rotationState = 0;
+                sm.flipState = false;
+            }
+            game.isInPasteMode = false;
+            game.drawPastedArrows = false;
+
+            const history = gp && gp.history;
+            if (history && Array.isArray(history.states)) {
+                const Ctor = history.states[0] && history.states[0].constructor;
+                if (typeof Ctor === 'function') {
+                    history.states = [new Ctor()];
+                    history.current = 0;
+                } else {
+                    history.states = [];
+                    history.current = -1;
+                }
+                history.lastChangeTime = 0;
+            }
+            game.screenUpdated = true;
+        } catch (e) {
+            console.warn('[inject.js] afterFileLoad error:', e);
+        }
+    }
+
     function saveMapToArrows() {
         const game = window.game?.navigation?.gamePage?.game;
         if (!game) { alert(t('Игра не загружена.', 'Game not loaded.')); return; }
@@ -754,7 +799,7 @@
                     const bytes = base64ToU8(ev.target.result);
                     game.gameMap.clear(); game.selectedMap.clear();
                     window.game.load(game.gameMap, bytes);
-                    game.screenUpdated = true;
+                    afterFileLoad(game);
                     closeFilesPanel();
                     closeMenu();
                 } catch (err) {
@@ -822,10 +867,8 @@
                     const v0 = convertSteamToV0(body, version);
 
                     game.gameMap.clear(); game.selectedMap.clear();
-                    const gp = window.game?.navigation?.gamePage;
-                    if (gp && gp.history) { gp.history.states = []; gp.history.current = -1; }
                     window.game.load(game.gameMap, v0);
-                    game.screenUpdated = true;
+                    afterFileLoad(game);
 
                     const nameInput = document.querySelector('.ui-menu-map-name-input');
                     if (nameInput && json.name) nameInput.value = json.name;
